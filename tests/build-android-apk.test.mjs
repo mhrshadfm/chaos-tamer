@@ -314,7 +314,7 @@ test('CI workflow & release notes: aligns setup-android, body_path, and versione
   const versionedName = (prefix, ext) =>
     new RegExp(`${prefix}-v${pkgVersion.replace(/\./g, '\\.')}\\.${ext}`);
 
-  assert.match(ciYaml, /android-actions\/setup-android@v3/);
+  assert.match(ciYaml, /android-actions\/setup-android@v4/);
   assert.match(ciYaml, /body_path:\s*release\/GITHUB_RELEASE_NOTES\.md/);
   assert.match(ciYaml, /release\/chaos-tamer\.zip/);
   assert.match(ciYaml, /release\/chaos-tamer-v\*\.zip/);
