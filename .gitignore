@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build & Release Outputs (keep release/GITHUB_RELEASE_NOTES.md tracked; ignore binary .zip/.apk outputs)
+dist/
+release/*
+!release/GITHUB_RELEASE_NOTES.md
+
+# Android Build, Local SDK Toolchain & Signing Keystores
+.android-toolchain/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/panel/
+android/app/keystore/
+*.jks
+*.keystore
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Local env & editor state
+.env
+.env.*
+.vscode/*
+!.vscode/extensions.json
