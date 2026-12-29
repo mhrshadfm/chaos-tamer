@@ -64,10 +64,12 @@ function escapeCsvCell(raw: string): string {
 }
 
 function formatOptionalTimestampCsv(ts: number | undefined): string {
-  if (typeof ts === 'number' && Number.isFinite(ts) && ts > 0) {
-    return new Date(ts).toISOString();
+  if (typeof ts !== 'number' || !(ts > 0)) {
+    return '';
   }
-  return '';
+  // toISOString() throws for a number too large to be a date (possible after a damaged import).
+  const date = new Date(ts);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString();
 }
 
 /**
