@@ -74,7 +74,7 @@ Needs Chrome 116 or newer.
 1. Download [**`chaos-tamer.zip`**](https://github.com/mhrshadfm/chaos-tamer/releases/latest/download/chaos-tamer.zip) and extract it to a folder you will keep. Chrome loads the extension from that folder, so don't delete it.
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and choose the extracted folder, the one that contains `manifest.json`.
-4. Pin **Chaos Tamer** to the toolbar, open [instagram.com](https://www.instagram.com/) and click its icon to open the side panel.
+4. Pin **Chaos Tamer** to the toolbar, open [instagram.com](https://www.instagram.com/) and click its icon to open the side panel. If Instagram was already open, reload that tab first: Chaos Tamer can't scan it or count your actions there until you do.
 
 ### Install the Android App
 
@@ -84,7 +84,7 @@ Needs Android 8.0 or newer. The layout was designed with the Samsung Galaxy S20 
 2. Open the file. If your phone says it can't install unknown apps, tap **Settings**, turn on **Allow from this source**, then go back and tap **Install**.
 3. If Play Protect says it doesn't recognize the developer, tap **More details → Install anyway**. This appears because the app isn't on Google Play.
 
-**Updating:** install the new APK over the old one and your data is kept. For the extension, replace the files in the same folder and press **Reload** on `chrome://extensions`. Every version is listed on the [Releases](https://github.com/mhrshadfm/chaos-tamer/releases) page and in the [changelog](CHANGELOG.md).
+**Updating:** install the new APK over the old one and your data is kept. For the extension, replace the files in the same folder and press **Reload** on `chrome://extensions`, then reload your open Instagram tabs. Every version is listed on the [Releases](https://github.com/mhrshadfm/chaos-tamer/releases) page and in the [changelog](CHANGELOG.md).
 
 ---
 
@@ -104,7 +104,7 @@ Needs Android 8.0 or newer. The layout was designed with the Samsung Galaxy S20 
 > On a computer, keep your old and new pages in two separate Chrome profiles, with the extension installed in both.
 
 1. In the old page's profile, open **Data & Limits** and click **Export JSON Backup**.
-2. In the new page's profile, open **Data & Limits**, click **Import JSON Backup** and choose that file.
+2. In the new page's profile, open **Data & Limits**, go to **Import JSON Backup**, click **Choose .json Backup** and pick that file.
 3. Switch to **New Page: Follow** and open the **Migrate** tab.
 4. Press **Space** or **Open Next Profile** to open each account, and click **Follow** on Instagram yourself. Chaos Tamer marks it as done and counts it toward your limit.
 
