@@ -506,6 +506,10 @@ export class AutoUnfollowEngine {
     token: number,
   ): Promise<boolean> {
     let sec = Math.max(1, Math.ceil(totalSeconds));
+    // Measured, not counted: Chrome wakes the timers of a background tab only once a minute, so
+    // subtracting 1 per tick stretched a 1 hour cooldown to 60 hours. performance.now() can't be
+    // moved forward by a clock change, so the wait never ends early.
+    const endsAt = performance.now() + sec * 1000;
 
     while (sec > 0 && token === this.runToken && this.isLoopActive) {
       if (await this.checkForRestrictionAndTripIfFound()) {
@@ -524,7 +528,7 @@ export class AutoUnfollowEngine {
       if (!alive) {
         return false;
       }
-      sec -= 1;
+      sec = Math.ceil((endsAt - performance.now()) / 1000);
     }
 
     return token === this.runToken && this.isLoopActive;
