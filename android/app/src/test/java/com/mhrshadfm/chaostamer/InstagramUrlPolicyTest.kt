@@ -93,6 +93,19 @@ class InstagramUrlPolicyTest {
     }
 
     @Test
+    fun evaluateInstagramNavigation_opensHttpLinksWithAnUnderscoreInTheHost() {
+        // java.net.URI has no host for such a name, although browsers open it.
+        assertEquals(
+            NavigationDecision.OpenExternalBrowser("http://my_shop.example.com/sale"),
+            InstagramUrlPolicy.evaluateInstagramNavigation("http://my_shop.example.com/sale"),
+        )
+        assertEquals(
+            NavigationDecision.BlockExternalScheme,
+            InstagramUrlPolicy.evaluateInstagramNavigation("http:///no-host"),
+        )
+    }
+
+    @Test
     fun evaluateInstagramNavigation_rewritesIntentAndInstagramDeepLinksInsideWebView() {
         val intentDirect =
             "intent://instagram.com/_u/natgeo/#Intent;package=com.instagram.android;scheme=https;end"
