@@ -197,6 +197,12 @@ Chaos Tamer is an independent project. It is not affiliated with, endorsed by or
 
 ---
 
+## Contributing
+
+Found a bug or have an idea? [CONTRIBUTING.md](CONTRIBUTING.md) explains how to report it, run the project from source and send a change.
+
+---
+
 ## Author & License
 
 - **Creator & Owner:** [@mhrshadfm](https://www.instagram.com/mhrshadfm/)
