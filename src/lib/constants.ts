@@ -24,6 +24,17 @@ export const DEFAULT_AUTOMATION_CONFIG: AutomationConfig = {
   autoResumeAfterCooldown: true,
 };
 
+/** The loosest values the sliders in Data & Limits allow. An imported backup can't go past them. */
+export const LOOSEST_LIMITS = {
+  old_prune: { maxPerHour: 60, maxPerDay: 250 },
+  new_warmup: { maxPerHour: 45, maxPerDay: 160 },
+  minDelaySec: 10,
+  maxDelaySec: 15,
+  batchSizeBeforeBreak: 40,
+  breakMinMinutes: 1,
+  breakMaxMinutes: 2,
+} as const;
+
 export const DEFAULT_SAFETY_SETTINGS: SafetySettings = {
   accountMode: 'old_prune',
   unfollowTimestamps: [],
