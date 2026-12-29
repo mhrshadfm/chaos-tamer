@@ -1,0 +1,58 @@
+name: Bug report
+description: Something in Chaos Tamer doesn't work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you for reporting a problem. Please check first that you use the [latest version](https://github.com/mhrshadfm/chaos-tamer/releases/latest).\n\n**Please hide account names in screenshots.**"
+  - type: textarea
+    id: what
+    attributes:
+      label: "What happened?"
+      description: "And what did you expect instead?"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "How can I make it happen again?"
+      description: "Step by step, starting from opening it"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Chaos Tamer version"
+      placeholder: "For example 1.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: "Where does it happen?"
+      options:
+        - "Chrome extension"
+        - "Android app"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: "Chrome or Android version"
+      placeholder: "For example Chrome 143, or Android 15 on a Pixel 8"
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: "Language of Instagram"
+      placeholder: "For example English or فارسی"
+    validations:
+      required: false
+  - type: textarea
+    id: more
+    attributes:
+      label: "Screenshots or anything else"
+      description: "You can drag pictures into this box"
+    validations:
+      required: false
