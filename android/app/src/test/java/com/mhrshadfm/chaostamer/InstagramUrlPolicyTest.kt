@@ -187,4 +187,31 @@ class InstagramUrlPolicyTest {
             InstagramUrlPolicy.evaluateInstagramNavigation(intentWithoutFallback),
         )
     }
+
+    @Test
+    fun evaluateInstagramNavigation_keepsInstagramSubdomainsOfAppLinks() {
+        // The Help Center and the l.instagram.com link redirect don't exist on www.instagram.com.
+        assertEquals(
+            NavigationDecision.RewriteToHttps("https://help.instagram.com/519522125107875?ref=dp"),
+            InstagramUrlPolicy.evaluateInstagramNavigation(
+                "intent://help.instagram.com/519522125107875?ref=dp#Intent;scheme=https;end",
+            ),
+        )
+        assertEquals(
+            NavigationDecision.RewriteToHttps("https://l.instagram.com/?u=https%3A%2F%2Fexample.com%2F"),
+            InstagramUrlPolicy.evaluateInstagramNavigation(
+                "intent://browser/#Intent;scheme=https;" +
+                    "S.browser_fallback_url=https%3A%2F%2Fl.instagram.com%2F%3Fu%3Dhttps%253A%252F%252Fexample.com%252F;end",
+            ),
+        )
+        assertEquals(
+            NavigationDecision.RewriteToHttps("https://help.instagram.com/"),
+            InstagramUrlPolicy.evaluateInstagramNavigation("https://help.instagram.com"),
+        )
+        // Both addresses of the site itself still end up on www.
+        assertEquals(
+            NavigationDecision.RewriteToHttps("https://www.instagram.com/natgeo/"),
+            InstagramUrlPolicy.evaluateInstagramNavigation("intent://m.instagram.com/_u/natgeo/#Intent;scheme=https;end"),
+        )
+    }
 }
