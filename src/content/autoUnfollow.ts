@@ -25,6 +25,7 @@ import {
 
 const PROFILE_FALLBACK_SESSION_KEY = 'chaos_tamer_profile_fallback_v1';
 const PROFILE_FALLBACK_MAX_AGE_MS = 180_000;
+const PACING_SESSION_KEY = 'chaos_tamer_pacing_v1';
 const MAX_MODAL_SEARCH_STEPS = 25;
 const MISSING_MODAL_GUIDANCE =
   'Open the Following list/modal or enable Profile Fallback in Data & Limits.';
@@ -270,6 +271,56 @@ export class AutoUnfollowEngine {
     this.waitDueSince = this.lastCommittedAt;
   }
 
+  /**
+   * Leaves the due wait and the batch count behind for the next page in this tab. Profile Fallback
+   * loads a new page for every account, and a reload would otherwise forget them as well.
+   */
+  private handOverPacing(): void {
+    if (this.lastCommittedAt === 0 && this.waitDueSince === 0) {
+      return;
+    }
+    try {
+      window.sessionStorage.setItem(
+        PACING_SESSION_KEY,
+        JSON.stringify([
+          this.nextActionNotBefore,
+          this.actionsSinceBreak,
+          this.lastCommittedAt,
+          this.waitDueSince,
+          this.pendingMicroBreak,
+        ]),
+      );
+      // This page may come back from the back/forward cache: it must not hand over old values then.
+      this.lastCommittedAt = 0;
+      this.waitDueSince = 0;
+    } catch {
+      // Ignore sessionStorage quota or privacy errors
+    }
+  }
+
+  private takeOverPacing(): void {
+    try {
+      const raw = window.sessionStorage.getItem(PACING_SESSION_KEY);
+      if (!raw) {
+        return;
+      }
+      window.sessionStorage.removeItem(PACING_SESSION_KEY);
+      const saved = JSON.parse(raw) as unknown[];
+      if (!saved.slice(0, 4).every((value) => Number.isFinite(value))) {
+        return;
+      }
+      [
+        this.nextActionNotBefore,
+        this.actionsSinceBreak,
+        this.lastCommittedAt,
+        this.waitDueSince,
+        this.pendingMicroBreak,
+      ] = saved as [number, number, number, number, boolean];
+    } catch {
+      // Ignore sessionStorage errors
+    }
+  }
+
   /** Schedules the random delay, or the longer break after a full batch, before the next unfollow. */
   private scheduleNextAction(autoCfg: AutomationConfig): void {
     const batchSize = Math.max(1, Math.round(autoCfg.batchSizeBeforeBreak));
@@ -437,6 +488,7 @@ export class AutoUnfollowEngine {
     this.runToken += 1;
     this.isLoopActive = false;
     this.cancelTimers();
+    this.handOverPacing();
   }
 
   private cancelTimers(): void {
@@ -952,6 +1004,7 @@ export class AutoUnfollowEngine {
   ): Promise<void> {
     let pendingPreferredUsername = preferredFirstTarget?.toLowerCase();
     let verifyRunningOnBoot = requireRunningStateOnBoot;
+    this.takeOverPacing();
 
     while (token === this.runToken && this.isLoopActive) {
       if (!hasContentRuntime()) {
