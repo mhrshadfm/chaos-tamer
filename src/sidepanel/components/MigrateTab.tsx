@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { Check, ExternalLink, Search, X } from 'lucide-react';
 import type { AccountRecord } from '../../types/schema';
 import type { BridgeResponse, ExtensionMessage } from '../../types/messages';
+import { statusBeforeDone } from '../../lib/undoDone';
 import { VirtualAccountList } from './VirtualAccountList';
 
 export type MigrateFilterId = 'ready' | 'done' | 'all';
@@ -111,7 +112,7 @@ export const MigrateTab: React.FC<MigrateTabProps> = ({
       void onDispatch({
         type: 'SET_ACCOUNT_STATUS',
         username: account.username,
-        status: isDone ? 'unfollowed_migrate' : 'migrated_following',
+        status: isDone ? statusBeforeDone(account) : 'migrated_following',
         recordTimestamp: !isDone,
       });
     },
