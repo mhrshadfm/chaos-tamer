@@ -144,14 +144,7 @@ object InstagramUrlPolicy {
 
         if (scheme == "http") {
             if (isInstagramHost(host)) {
-                val targetHost = if (host == "instagram.com" || host == "www.instagram.com" || host == "m.instagram.com") {
-                    "www.instagram.com"
-                } else {
-                    host
-                }
-                val path = normalizeInstagramMobileRedirectPath(uri.rawPath ?: "/")
-                val querySuffix = if (!uri.rawQuery.isNullOrEmpty()) "?${uri.rawQuery}" else ""
-                return NavigationDecision.RewriteToHttps("https://$targetHost$path$querySuffix")
+                return NavigationDecision.RewriteToHttps(toHttpsInstagramUrl(uri))
             }
             // Plain-http external links (e.g. a bio link behind l.instagram.com) used to be blocked,
             // so tapping them silently did nothing. Hand them to the user's browser, which applies
@@ -173,8 +166,7 @@ object InstagramUrlPolicy {
             val normalizedPath = normalizeInstagramMobileRedirectPath(rawPath)
             val needsHostCanonicalization = host == "instagram.com" || host == "m.instagram.com"
             if (normalizedPath != rawPath || needsHostCanonicalization) {
-                val querySuffix = if (!uri.rawQuery.isNullOrEmpty()) "?${uri.rawQuery}" else ""
-                return NavigationDecision.RewriteToHttps("https://www.instagram.com$normalizedPath$querySuffix")
+                return NavigationDecision.RewriteToHttps(toHttpsInstagramUrl(uri))
             }
             return NavigationDecision.AllowInWebView
         }
@@ -184,6 +176,18 @@ object InstagramUrlPolicy {
         }
 
         return NavigationDecision.OpenExternalBrowser(trimmed)
+    }
+
+    /**
+     * The https address of an Instagram link. instagram.com and m. become www., so the site has one
+     * origin. Other subdomains (help., l., about.) are different sites and keep their host.
+     */
+    private fun toHttpsInstagramUrl(uri: URI): String {
+        val host = uri.host.lowercase(Locale.US)
+        val targetHost = if (host == "instagram.com" || host == "m.instagram.com") "www.instagram.com" else host
+        val path = normalizeInstagramMobileRedirectPath(uri.rawPath ?: "/")
+        val querySuffix = if (!uri.rawQuery.isNullOrEmpty()) "?${uri.rawQuery}" else ""
+        return "https://$targetHost$path$querySuffix"
     }
 
     private fun normalizeInstagramMobileRedirectPath(rawPath: String): String {
@@ -220,9 +224,7 @@ object InstagramUrlPolicy {
                         (fbScheme == "https" || fbScheme == "http") &&
                         isInstagramHost(fallbackUri.host)
                     ) {
-                        val cleanPath = normalizeInstagramMobileRedirectPath(fallbackUri.rawPath ?: "/")
-                        val q = if (!fallbackUri.rawQuery.isNullOrEmpty()) "?${fallbackUri.rawQuery}" else ""
-                        return NavigationDecision.RewriteToHttps("https://www.instagram.com$cleanPath$q")
+                        return NavigationDecision.RewriteToHttps(toHttpsInstagramUrl(fallbackUri))
                     }
                 }
             }
@@ -246,9 +248,7 @@ object InstagramUrlPolicy {
         val candidateHttps = "https://$authorityAndRest"
         val parsed = parseLenientUri(candidateHttps) ?: return NavigationDecision.BlockExternalScheme
         return if (isInstagramHost(parsed.host)) {
-            val cleanPath = normalizeInstagramMobileRedirectPath(parsed.rawPath ?: "/")
-            val q = if (!parsed.rawQuery.isNullOrEmpty()) "?${parsed.rawQuery}" else ""
-            NavigationDecision.RewriteToHttps("https://www.instagram.com$cleanPath$q")
+            NavigationDecision.RewriteToHttps(toHttpsInstagramUrl(parsed))
         } else {
             NavigationDecision.BlockExternalScheme
         }
