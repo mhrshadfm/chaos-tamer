@@ -156,7 +156,8 @@ object InstagramUrlPolicy {
             // Plain-http external links (e.g. a bio link behind l.instagram.com) used to be blocked,
             // so tapping them silently did nothing. Hand them to the user's browser, which applies
             // its own insecure-site warnings; they never load inside the Instagram WebView.
-            return if (host.isNotEmpty()) {
+            // Checks the authority: URI has no host for names with an underscore (my_shop.example.com).
+            return if (!uri.rawAuthority.isNullOrEmpty()) {
                 NavigationDecision.OpenExternalBrowser(trimmed)
             } else {
                 NavigationDecision.BlockExternalScheme
