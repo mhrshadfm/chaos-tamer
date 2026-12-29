@@ -4,7 +4,12 @@ import {
   sampleTruncatedGaussianSec,
 } from '../lib/rateLimiter';
 import { buildProfileUrl } from '../lib/constants';
-import type { AccountRecord, RunnerLiveState, StorageStateV1 } from '../types/schema';
+import type {
+  AccountRecord,
+  AutomationConfig,
+  RunnerLiveState,
+  StorageStateV1,
+} from '../types/schema';
 import { hasContentRuntime, sendContentRuntimeMessage } from './runtimeBridge';
 import {
   classifyButtonLabel,
@@ -217,6 +222,9 @@ export class AutoUnfollowEngine {
   private pendingMicroBreak = false;
   private actionsSinceBreak = 0;
   private lastCommittedAt = 0;
+  // When the latest unfollow was sent to Instagram, until the wait after it is scheduled (0 = none).
+  // Set at every click, so a Pause or Stop before the unfollow is confirmed can't lose the wait.
+  private waitDueSince = 0;
 
   public isActive(): boolean {
     return this.isLoopActive;
@@ -255,6 +263,26 @@ export class AutoUnfollowEngine {
     this.sessionUnfollowedCount += 1;
     this.actionsSinceBreak += 1;
     this.lastCommittedAt = Date.now();
+    this.waitDueSince = this.lastCommittedAt;
+  }
+
+  /** Schedules the random delay, or the longer break after a full batch, before the next unfollow. */
+  private scheduleNextAction(autoCfg: AutomationConfig): void {
+    const batchSize = Math.max(1, Math.round(autoCfg.batchSizeBeforeBreak));
+    this.pendingMicroBreak = this.actionsSinceBreak >= batchSize;
+    let waitSec: number;
+    if (this.pendingMicroBreak) {
+      const minMin = Math.min(autoCfg.breakMinMinutes, autoCfg.breakMaxMinutes);
+      const maxMin = Math.max(autoCfg.breakMinMinutes, autoCfg.breakMaxMinutes);
+      waitSec = randomInt(
+        Math.max(10, Math.round(minMin * 60)),
+        Math.max(10, Math.round(maxMin * 60)),
+      );
+    } else {
+      waitSec = sampleTruncatedGaussianSec(autoCfg.minDelaySec, autoCfg.maxDelaySec);
+    }
+    this.nextActionNotBefore = this.waitDueSince + waitSec * 1000;
+    this.waitDueSince = 0;
   }
 
   /**
@@ -723,6 +751,7 @@ export class AutoUnfollowEngine {
       return 'paused_error';
     }
 
+    this.waitDueSince = Date.now(); // accounts without a confirmation dialog are unfollowed right here
     dispatchHumanizedClick(liveFollowingBtn);
 
     const reactionDelayMs = randomInt(950, 2350);
@@ -767,6 +796,7 @@ export class AutoUnfollowEngine {
     let currentConfirmButton = confirmTarget.confirmButton;
     let clickedSecondConfirm = false;
     let lastConfirmClickAt = Date.now();
+    this.waitDueSince = lastConfirmClickAt;
     dispatchHumanizedClick(currentConfirmButton);
 
     // From here on the unfollow may already have happened server-side.
@@ -1005,6 +1035,9 @@ export class AutoUnfollowEngine {
         this.pendingMicroBreak = false;
         this.nextActionNotBefore = 0;
       }
+      if (this.waitDueSince > 0) {
+        this.scheduleNextAction(autoCfgNow);
+      }
 
       // Honour the pacing scheduled after the previous unfollow (Gaussian delay or micro-break),
       // including right after this run was started or resumed.
@@ -1071,32 +1104,9 @@ export class AutoUnfollowEngine {
         return;
       }
 
-      // Schedule humanized pacing for the NEXT action; the top of the loop waits it out after
-      // re-reading state (empty queue → idle, breaker, rate limit).
-      const postActionState = await this.fetchFreshState(token);
-      if (!postActionState) {
-        await this.exitUnreachable(token);
-        return;
-      }
-      const autoCfg = postActionState.safety.automationConfig;
-      const batchSize = Math.max(1, Math.round(autoCfg.batchSizeBeforeBreak));
-      if (this.actionsSinceBreak >= batchSize) {
-        const minMin = Math.min(autoCfg.breakMinMinutes, autoCfg.breakMaxMinutes);
-        const maxMin = Math.max(autoCfg.breakMinMinutes, autoCfg.breakMaxMinutes);
-        const breakSec = randomInt(
-          Math.max(10, Math.round(minMin * 60)),
-          Math.max(10, Math.round(maxMin * 60)),
-        );
-        this.pendingMicroBreak = true;
-        this.nextActionNotBefore = Date.now() + breakSec * 1000;
-      } else {
-        const gaussianDelaySec = sampleTruncatedGaussianSec(
-          autoCfg.minDelaySec,
-          autoCfg.maxDelaySec,
-        );
-        this.pendingMicroBreak = false;
-        this.nextActionNotBefore = Date.now() + gaussianDelaySec * 1000;
-      }
+      // The top of the loop schedules the wait and waits it out, after re-reading state (empty
+      // queue → idle, breaker, rate limit).
+      this.waitDueSince = Date.now();
     }
   }
 }
