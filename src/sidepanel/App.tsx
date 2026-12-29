@@ -4,6 +4,7 @@ import type { AccountRecord, StorageStateV1 } from '../types/schema';
 import type { BridgeResponse, ExtensionMessage } from '../types/messages';
 import { evaluateRateLimit } from '../lib/rateLimiter';
 import { normalizeSearchText } from '../lib/constants';
+import { isMigratedDone, isReadyToMigrate } from '../lib/migrateFilter';
 import {
   getStorageState,
   sendExtensionMessage,
@@ -15,18 +16,6 @@ import { FollowingTab } from './components/FollowingTab';
 import { QueueTab } from './components/QueueTab';
 import { MigrateTab, type MigrateFilterId } from './components/MigrateTab';
 import { DataLimitsTab } from './components/DataLimitsTab';
-
-function isMigratedDone(acc: AccountRecord): boolean {
-  return acc.status === 'migrated_following' || acc.status === 'migrated_requested';
-}
-
-function isReadyToMigrate(acc: AccountRecord, includeFollowing: boolean): boolean {
-  if (acc.status === 'unfollowed_migrate') return true;
-  if (includeFollowing && acc.status === 'following' && acc.intent === 'migrate') {
-    return true;
-  }
-  return false;
-}
 
 export const App: React.FC = () => {
   const [state, setState] = useState<StorageStateV1 | null>(null);
