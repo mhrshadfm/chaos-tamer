@@ -115,6 +115,13 @@ async function broadcastToAllInstagramTabs(controlMsg: ContentTabMessage): Promi
   );
 }
 
+function stopAllAutomation(): Promise<unknown> {
+  return Promise.all([
+    broadcastToAllInstagramTabs({ type: 'CONTENT_SCRAPER_CONTROL', action: 'stop' }),
+    broadcastToAllInstagramTabs({ type: 'CONTENT_RUNNER_CONTROL', action: 'stop' }),
+  ]);
+}
+
 async function forwardControlToInstagramTab(
   controlMsg: ContentTabMessage,
 ): Promise<BridgeResponse> {
@@ -279,10 +286,7 @@ async function routeExtensionMessage(msg: ExtensionMessage): Promise<BridgeRespo
 
     case 'TRIP_CIRCUIT_BREAKER': {
       const state = await tripCircuitBreaker(msg.reason);
-      await Promise.all([
-        broadcastToAllInstagramTabs({ type: 'CONTENT_SCRAPER_CONTROL', action: 'stop' }),
-        broadcastToAllInstagramTabs({ type: 'CONTENT_RUNNER_CONTROL', action: 'stop' }),
-      ]);
+      await stopAllAutomation();
       return { ok: true, state };
     }
 
@@ -324,6 +328,8 @@ async function routeExtensionMessage(msg: ExtensionMessage): Promise<BridgeRespo
     }
 
     case 'RESET_ALL_DATA': {
+      // A scan that keeps running would fill the list again right after the reset.
+      await stopAllAutomation();
       const state = await resetAllData();
       return { ok: true, state };
     }
