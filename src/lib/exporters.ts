@@ -18,6 +18,7 @@ import {
   DEFAULT_SCRAPER_STATE,
   EXTENSION_AUTHOR,
   EXTENSION_NAME,
+  LOOSEST_LIMITS,
   normalizeUsername,
   setOwnRecord,
 } from './constants';
@@ -115,6 +116,7 @@ export function serializeAccountsCsv(accounts: AccountRecord[]): string {
 function validateModeLimit(
   raw: unknown,
   fallback: ModeLimitConfig,
+  loosest: ModeLimitConfig,
   label: string,
 ): { ok: true; value: ModeLimitConfig } | { ok: false; error: string } {
   if (raw === undefined) {
@@ -143,8 +145,8 @@ function validateModeLimit(
   return {
     ok: true,
     value: {
-      maxPerHour: Math.round(maxPerHour),
-      maxPerDay: Math.round(maxPerDay),
+      maxPerHour: Math.min(loosest.maxPerHour, Math.round(maxPerHour)),
+      maxPerDay: Math.min(loosest.maxPerDay, Math.round(maxPerDay)),
     },
   };
 }
@@ -203,6 +205,7 @@ function validateSafety(
   const oldPruneRes = validateModeLimit(
     isPlainObject(rawLimits) ? rawLimits.old_prune : undefined,
     DEFAULT_SAFETY_SETTINGS.limits.old_prune,
+    LOOSEST_LIMITS.old_prune,
     'safety.limits.old_prune',
   );
   if (!oldPruneRes.ok) {
@@ -212,6 +215,7 @@ function validateSafety(
   const newWarmupRes = validateModeLimit(
     isPlainObject(rawLimits) ? rawLimits.new_warmup : undefined,
     DEFAULT_SAFETY_SETTINGS.limits.new_warmup,
+    LOOSEST_LIMITS.new_warmup,
     'safety.limits.new_warmup',
   );
   if (!newWarmupRes.ok) {
@@ -226,24 +230,31 @@ function validateSafety(
     }
     const minDelaySec =
       typeof rawAuto.minDelaySec === 'number' && Number.isFinite(rawAuto.minDelaySec)
-        ? Math.max(1, Math.round(rawAuto.minDelaySec))
+        ? Math.max(LOOSEST_LIMITS.minDelaySec, Math.round(rawAuto.minDelaySec))
         : DEFAULT_AUTOMATION_CONFIG.minDelaySec;
     const maxDelaySec =
       typeof rawAuto.maxDelaySec === 'number' && Number.isFinite(rawAuto.maxDelaySec)
-        ? Math.max(minDelaySec, Math.round(rawAuto.maxDelaySec))
+        ? Math.max(minDelaySec, LOOSEST_LIMITS.maxDelaySec, Math.round(rawAuto.maxDelaySec))
         : Math.max(minDelaySec, DEFAULT_AUTOMATION_CONFIG.maxDelaySec);
     const batchSizeBeforeBreak =
       typeof rawAuto.batchSizeBeforeBreak === 'number' &&
       Number.isFinite(rawAuto.batchSizeBeforeBreak)
-        ? Math.max(1, Math.round(rawAuto.batchSizeBeforeBreak))
+        ? Math.min(
+            LOOSEST_LIMITS.batchSizeBeforeBreak,
+            Math.max(1, Math.round(rawAuto.batchSizeBeforeBreak)),
+          )
         : DEFAULT_AUTOMATION_CONFIG.batchSizeBeforeBreak;
     const breakMinMinutes =
       typeof rawAuto.breakMinMinutes === 'number' && Number.isFinite(rawAuto.breakMinMinutes)
-        ? Math.max(1, Math.round(rawAuto.breakMinMinutes))
+        ? Math.max(LOOSEST_LIMITS.breakMinMinutes, Math.round(rawAuto.breakMinMinutes))
         : DEFAULT_AUTOMATION_CONFIG.breakMinMinutes;
     const breakMaxMinutes =
       typeof rawAuto.breakMaxMinutes === 'number' && Number.isFinite(rawAuto.breakMaxMinutes)
-        ? Math.max(breakMinMinutes, Math.round(rawAuto.breakMaxMinutes))
+        ? Math.max(
+            breakMinMinutes,
+            LOOSEST_LIMITS.breakMaxMinutes,
+            Math.round(rawAuto.breakMaxMinutes),
+          )
         : Math.max(breakMinMinutes, DEFAULT_AUTOMATION_CONFIG.breakMaxMinutes);
 
     automationConfig = {
