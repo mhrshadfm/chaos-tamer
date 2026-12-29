@@ -211,6 +211,10 @@ export class AutoUnfollowEngine {
   private sleepTimer: number | null = null;
   private sleepResolver: (() => void) | null = null;
 
+  // Accounts this engine clicked on whose unfollow isn't recorded yet. It may still go through
+  // after a Pause, a Stop or a timeout, and then it has to count towards the caps.
+  private readonly unrecordedClicks = new Set<string>();
+
   // Humanized pacing survives Pause→Resume and Stop→Start inside this tab, so toggling the
   // runner can never skip the Gaussian inter-action delay or a due micro-break.
   private nextActionNotBefore = 0;
@@ -257,9 +261,35 @@ export class AutoUnfollowEngine {
     this.lastCommittedAt = Date.now();
   }
 
+  private async recordClickedUnfollow(username: string): Promise<void> {
+    if (!this.unrecordedClicks.delete(username)) {
+      return; // Already recorded, by the interrupted run or by the one after it
+    }
+    const res = await sendRuntimeMessage({ type: 'AUTO_UNFOLLOW_COMMITTED', username });
+    if (!res.ok) {
+      this.unrecordedClicks.add(username); // The next pass finds the account again
+      return;
+    }
+    this.recordCommittedAction();
+  }
+
+  /** Marks an account that turned out to be unfollowed; it only counts if this engine did it. */
+  private async recordFoundUnfollowed(account: AccountRecord): Promise<void> {
+    if (this.unrecordedClicks.has(account.username)) {
+      await this.recordClickedUnfollow(account.username);
+      return;
+    }
+    await sendRuntimeMessage({
+      type: 'SET_ACCOUNT_STATUS',
+      username: account.username,
+      status: account.intent === 'migrate' ? 'unfollowed_migrate' : 'unfollowed_dropped',
+      recordTimestamp: false,
+    });
+  }
+
   /**
-   * After the final confirm click has been dispatched the unfollow may already be done on
-   * Instagram's side. If the run is interrupted (Stop / Pause / breaker) in that window, keep
+   * After a click has been dispatched the unfollow may already be done on Instagram's side
+   * (some accounts have no confirmation dialog). If the run is interrupted (Stop / Pause / breaker) in that window, keep
    * watching briefly (not interruptible) and still record it, so it counts toward the caps.
    */
   private async commitIfFlippedAfterInterrupt(
@@ -269,8 +299,7 @@ export class AutoUnfollowEngine {
     const deadline = Date.now() + 3_000;
     while (Date.now() < deadline) {
       if (this.hasButtonFlippedToFollow(account.username, surface)) {
-        await sendRuntimeMessage({ type: 'AUTO_UNFOLLOW_COMMITTED', username: account.username });
-        this.recordCommittedAction();
+        await this.recordClickedUnfollow(account.username);
         return;
       }
       await new Promise<void>((resolve) => window.setTimeout(resolve, 200));
@@ -708,12 +737,7 @@ export class AutoUnfollowEngine {
     const liveFollowingBtn = this.reResolveActionButton(account.username, surface, initialButton);
     if (!liveFollowingBtn) {
       if (this.hasButtonFlippedToFollow(account.username, surface)) {
-        await sendRuntimeMessage({
-          type: 'SET_ACCOUNT_STATUS',
-          username: account.username,
-          status: account.intent === 'migrate' ? 'unfollowed_migrate' : 'unfollowed_dropped',
-          recordTimestamp: false,
-        });
+        await this.recordFoundUnfollowed(account);
         return 'committed';
       }
       await this.pauseWithReason(
@@ -725,14 +749,21 @@ export class AutoUnfollowEngine {
 
     dispatchHumanizedClick(liveFollowingBtn);
 
+    // From here on the unfollow may already have happened server-side.
+    this.unrecordedClicks.add(account.username);
+    const abortAfterClick = async (): Promise<'aborted'> => {
+      await this.commitIfFlippedAfterInterrupt(account, surface);
+      return 'aborted';
+    };
+
     const reactionDelayMs = randomInt(950, 2350);
     const aliveAfterReaction = await this.sleepInterruptible(reactionDelayMs, token);
     if (!aliveAfterReaction) {
-      return 'aborted';
+      return abortAfterClick();
     }
 
     if (await this.checkForRestrictionAndTripIfFound()) {
-      return 'aborted';
+      return abortAfterClick();
     }
 
     let confirmTarget = findConfirmationDialogWithButton();
@@ -741,7 +772,7 @@ export class AutoUnfollowEngine {
       while (!confirmTarget && Date.now() < extraWaitDeadline && token === this.runToken) {
         const alivePoll = await this.sleepInterruptible(200, token);
         if (!alivePoll) {
-          return 'aborted';
+          return abortAfterClick();
         }
         confirmTarget = findConfirmationDialogWithButton();
       }
@@ -749,11 +780,7 @@ export class AutoUnfollowEngine {
 
     if (!confirmTarget) {
       if (this.hasButtonFlippedToFollow(account.username, surface)) {
-        await sendRuntimeMessage({
-          type: 'AUTO_UNFOLLOW_COMMITTED',
-          username: account.username,
-        });
-        this.recordCommittedAction();
+        await this.recordClickedUnfollow(account.username);
         return 'committed';
       }
       await this.pauseWithReason(
@@ -769,12 +796,6 @@ export class AutoUnfollowEngine {
     let lastConfirmClickAt = Date.now();
     dispatchHumanizedClick(currentConfirmButton);
 
-    // From here on the unfollow may already have happened server-side.
-    const abortAfterConfirm = async (): Promise<'aborted'> => {
-      await this.commitIfFlippedAfterInterrupt(account, surface);
-      return 'aborted';
-    };
-
     let verifyDeadline = Date.now() + 3_200;
     let verified = false;
     let dialogClosedSince: number | null = null;
@@ -785,10 +806,10 @@ export class AutoUnfollowEngine {
     while (Date.now() < verifyDeadline && token === this.runToken && this.isLoopActive) {
       const aliveVerify = await this.sleepInterruptible(160, token);
       if (!aliveVerify) {
-        return abortAfterConfirm();
+        return abortAfterClick();
       }
       if (await this.checkForRestrictionAndTripIfFound()) {
-        return abortAfterConfirm();
+        return abortAfterClick();
       }
 
       if (this.hasButtonFlippedToFollow(account.username, surface)) {
@@ -835,10 +856,10 @@ export class AutoUnfollowEngine {
 
     if (!verified) {
       if (token !== this.runToken || !this.isLoopActive) {
-        return abortAfterConfirm();
+        return abortAfterClick();
       }
       if (await this.checkForRestrictionAndTripIfFound()) {
-        return abortAfterConfirm();
+        return abortAfterClick();
       }
       await this.pauseWithReason(
         account.username,
@@ -849,11 +870,7 @@ export class AutoUnfollowEngine {
 
     // Verified: record it now. Deferring this behind another interruptible sleep let a Stop or
     // Pause in that window drop a real unfollow from the rolling rate-limit history.
-    await sendRuntimeMessage({
-      type: 'AUTO_UNFOLLOW_COMMITTED',
-      username: account.username,
-    });
-    this.recordCommittedAction();
+    await this.recordClickedUnfollow(account.username);
 
     const settleAlive = await this.sleepInterruptible(220, token);
     if (!settleAlive) {
@@ -1050,12 +1067,7 @@ export class AutoUnfollowEngine {
       }
 
       if (acquisition.kind === 'already_unfollowed') {
-        await sendRuntimeMessage({
-          type: 'SET_ACCOUNT_STATUS',
-          username: targetAccount.username,
-          status: targetAccount.intent === 'migrate' ? 'unfollowed_migrate' : 'unfollowed_dropped',
-          recordTimestamp: false,
-        });
+        await this.recordFoundUnfollowed(targetAccount);
         continue;
       }
 
