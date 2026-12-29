@@ -1081,6 +1081,15 @@ function handleDevMessage(msg: ExtensionMessage): Promise<BridgeResponse> {
         stopDevRunnerTimer();
         const resetState = createDefaultState();
         resetState.theme = draft.theme;
+        const latchedReason = draft.safety.emergencyStopReason;
+        if (latchedReason) {
+          resetState.safety.emergencyStopReason = latchedReason;
+          resetState.runner = {
+            ...DEFAULT_RUNNER_STATE,
+            state: 'circuit_tripped',
+            statusText: latchedReason,
+          };
+        }
         return { ok: true, state: writeDevStateSync(resetState) };
       }
     }

@@ -281,6 +281,15 @@ class ChaosTamerStateStoreTest {
         assertEquals("paused", trippedState.getJSONObject("scraper").getString("scrollState"))
         assertEquals("circuit_tripped", trippedState.getJSONObject("runner").getString("state"))
 
+        // A reset empties the list but keeps the emergency stop
+        store.dispatchPanelMessage(JSONObject().put("type", "RESET_ALL_DATA").toString())
+        val afterReset = JSONObject(store.getStateJson())
+        assertEquals("circuit_tripped", afterReset.getJSONObject("runner").getString("state"))
+        assertEquals(
+            "Instagram Action Blocked dialog detected.",
+            afterReset.getJSONObject("safety").getString("emergencyStopReason"),
+        )
+
         // Starting scraper or runner while circuit breaker is active must fail
         val blockedStart = JSONObject(
             store.dispatchPanelMessage(

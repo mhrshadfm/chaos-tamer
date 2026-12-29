@@ -1073,6 +1073,14 @@ class ChaosTamerStateStore(
                     val preservedTheme = stateObj.optString("theme", "dark")
                     val fresh = createDefaultState()
                     fresh.put("theme", preservedTheme)
+                    // Like an import, a reset never clears a latched emergency stop.
+                    val latchedReason = safety.optString("emergencyStopReason", "")
+                    if (latchedReason.isNotBlank()) {
+                        fresh.getJSONObject("safety").put("emergencyStopReason", latchedReason)
+                        fresh.getJSONObject("runner")
+                            .put("state", "circuit_tripped")
+                            .put("statusText", latchedReason)
+                    }
                     stateObj = fresh
                     okOutcome(changed = true, stopAllContentAutomation = true)
                 }

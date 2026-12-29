@@ -64,4 +64,18 @@ test('background: Reset All Data stops a running scan, so the list stays empty',
   await scanStep('nasa');
   assert.deepEqual(Object.keys((await send({ type: 'GET_STATE' })).state.accounts), []);
   assert.deepEqual(running, { scan: false, unfollow: false });
+
+  // An emergency stop outlives a reset; otherwise the next run would start right after Instagram's warning.
+  const reason = 'Instagram Action Blocked dialog detected.';
+  await send({ type: 'TRIP_CIRCUIT_BREAKER', reason });
+  const { state } = await send({ type: 'RESET_ALL_DATA' });
+  assert.equal(state.safety.emergencyStopReason, reason);
+  assert.equal(state.runner.state, 'circuit_tripped');
+  assert.equal(state.runner.statusText, reason);
+  assert.equal((await send({ type: 'RUNNER_COMMAND', action: 'start' })).ok, false);
+
+  await send({ type: 'CLEAR_CIRCUIT_BREAKER' });
+  const cleared = (await send({ type: 'RESET_ALL_DATA' })).state;
+  assert.equal(cleared.safety.emergencyStopReason, undefined);
+  assert.equal(cleared.runner.state, 'idle');
 });
