@@ -506,6 +506,44 @@ export function patchRunnerState(patch: Partial<RunnerLiveState>): Promise<Stora
   });
 }
 
+/**
+ * A browser restart, a crash or an extension update ends every scan and auto-unfollow run without
+ * a last status report. Shows them as paused, otherwise the side panel keeps a frozen countdown and
+ * backups can't be imported until the user presses Stop.
+ */
+export function pauseInterruptedRuns(): Promise<StorageStateV1> {
+  return storageMutex.runExclusive(async () => {
+    const draft = await loadOrInitUnlocked();
+    const runnerCutOff =
+      draft.runner.state === 'running' ||
+      draft.runner.state === 'micro_break' ||
+      draft.runner.state === 'cooldown_paused';
+    const scraperCutOff =
+      draft.scraper.scrollState === 'scanning' || draft.scraper.scrollState === 'reading_pause';
+
+    if (runnerCutOff) {
+      draft.runner = {
+        ...draft.runner,
+        state: 'paused',
+        countdownSec: 0,
+        statusText: 'Paused: the browser or Chaos Tamer was restarted. Tap Resume when ready.',
+      };
+    }
+    if (scraperCutOff) {
+      draft.scraper = {
+        ...draft.scraper,
+        scrollState: 'paused',
+        statusText:
+          'Scan paused: the browser or Chaos Tamer was restarted. Open your Following list and tap Resume.',
+      };
+    }
+    if (runnerCutOff || scraperCutOff) {
+      await chrome.storage.local.set({ [STORAGE_KEY]: draft });
+    }
+    return draft;
+  });
+}
+
 export function setActiveVisitedUsername(rawUsername: string): Promise<StorageStateV1> {
   return mutateState((draft) => {
     const clean = normalizeUsername(rawUsername);
