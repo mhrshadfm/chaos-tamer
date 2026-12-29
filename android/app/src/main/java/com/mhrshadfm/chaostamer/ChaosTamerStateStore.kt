@@ -156,16 +156,20 @@ class ChaosTamerStateStore(
 
     private fun loadOrInitFromDisk(): JSONObject {
         if (storageFile.exists() && storageFile.isFile) {
-            try {
-                val text = storageFile.readText(StandardCharsets.UTF_8)
-                val parsed = JSONObject(text)
+            val saved = try {
+                val parsed = JSONObject(storageFile.readText(StandardCharsets.UTF_8))
                 if (parsed.optInt("schemaVersion", -1) == 1 && parsed.optJSONObject("accounts") != null) {
-                    normalizeColdBootRuntimeFlags(parsed)
-                    persistUnlocked(parsed)
-                    return parsed
+                    parsed.also { normalizeColdBootRuntimeFlags(it) }
+                } else {
+                    null
                 }
             } catch (_: Exception) {
-                // Recover cleanly from corrupted JSON file (a copy is kept below)
+                null // Recover cleanly from corrupted JSON file (a copy is kept below)
+            }
+            if (saved != null) {
+                // Outside the try above: a failed write says nothing about the file that was just read.
+                persistOrRetryLater(saved)
+                return saved
             }
             // Unreadable or unsupported state: keep it aside instead of silently overwriting the
             // user's only copy with defaults.
@@ -177,7 +181,7 @@ class ChaosTamerStateStore(
             }
         }
         val initial = createDefaultState()
-        persistUnlocked(initial)
+        persistOrRetryLater(initial)
         return initial
     }
 
@@ -224,8 +228,16 @@ class ChaosTamerStateStore(
      */
     fun flushIfDirty(): Boolean = lock.withLock {
         if (!dirty) return@withLock false
-        try {
-            persistUnlocked(stateObj)
+        persistOrRetryLater(stateObj)
+    }
+
+    /**
+     * Disk full / IO error: keeps the in-memory state and retries on the next flush instead of
+     * crashing the UI thread. Returns whether the state was written.
+     */
+    private fun persistOrRetryLater(root: JSONObject): Boolean {
+        return try {
+            persistUnlocked(root)
             true
         } catch (_: Exception) {
             dirty = true
@@ -326,7 +338,7 @@ class ChaosTamerStateStore(
         if (changed) {
             safety.put("unfollowTimestamps", nextUnf)
             safety.put("followTimestamps", nextFol)
-            persistUnlocked(stateObj)
+            persistOrRetryLater(stateObj)
         }
         val snap = stateObj.toString()
         DispatchOutcome(
@@ -365,11 +377,7 @@ class ChaosTamerStateStore(
         }
 
         if (changed) {
-            try {
-                persistUnlocked(stateObj)
-            } catch (_: Exception) {
-                dirty = true
-            }
+            persistOrRetryLater(stateObj)
         }
         val snap = stateObj.toString()
         DispatchOutcome(
@@ -405,7 +413,7 @@ class ChaosTamerStateStore(
         }
 
         if (changed) {
-            persistUnlocked(stateObj)
+            persistOrRetryLater(stateObj)
         }
         val snap = stateObj.toString()
         DispatchOutcome(
@@ -443,13 +451,7 @@ class ChaosTamerStateStore(
     ): DispatchOutcome {
         if (changed) {
             if (persistNow) {
-                try {
-                    persistUnlocked(stateObj)
-                } catch (_: Exception) {
-                    // Disk full / IO error: keep the in-memory state and retry on the next flush
-                    // instead of crashing the UI thread.
-                    dirty = true
-                }
+                persistOrRetryLater(stateObj)
             } else {
                 dirty = true
             }
