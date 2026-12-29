@@ -9,6 +9,7 @@ import {
   importBackupData,
   patchRunnerState,
   patchScraperState,
+  pauseInterruptedRuns,
   pruneStoredTimestamps,
   queueAccountsBulk,
   readState,
@@ -46,12 +47,13 @@ function schedulePruneAlarm(): void {
 chrome.runtime.onInstalled.addListener(() => {
   configureSidePanelBehavior();
   schedulePruneAlarm();
-  void readState();
+  void pauseInterruptedRuns();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   configureSidePanelBehavior();
   schedulePruneAlarm();
+  void pauseInterruptedRuns();
 });
 
 configureSidePanelBehavior();
