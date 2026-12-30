@@ -315,6 +315,11 @@ test('CI workflow & release notes: aligns setup-android, body_path, and versione
     new RegExp(`${prefix}-v${pkgVersion.replace(/\./g, '\\.')}\\.${ext}`);
 
   assert.match(ciYaml, /android-actions\/setup-android@v4/);
+  // A version tag without the signing key must fail. A green run without a release goes unnoticed.
+  assert.match(
+    ciYaml,
+    /if: startsWith\(github\.ref, 'refs\/tags\/v'\) && env\.HAS_RELEASE_KEY != 'true'\s+run: \|\s+echo "::error::[^\n]+\s+exit 1/,
+  );
   assert.match(ciYaml, /body_path:\s*release\/GITHUB_RELEASE_NOTES\.md/);
   assert.match(ciYaml, /release\/chaos-tamer\.zip/);
   assert.match(ciYaml, /release\/chaos-tamer-v\*\.zip/);

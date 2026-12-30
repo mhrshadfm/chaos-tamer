@@ -18,6 +18,12 @@ jobs:
       # can't update an installed Chaos Tamer, so it must never reach a GitHub Release.
       HAS_RELEASE_KEY: ${{ secrets.CHAOS_TAMER_KEYSTORE_BASE64 != '' }}
     steps:
+      - name: Stop a version tag without the signing key
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_RELEASE_KEY != 'true'
+        run: |
+          echo "::error::The secret CHAOS_TAMER_KEYSTORE_BASE64 is missing, so no release can be made for this tag. Add it under Settings > Secrets and variables > Actions, then run this workflow again."
+          exit 1
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
