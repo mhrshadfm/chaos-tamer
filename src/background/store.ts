@@ -667,6 +667,12 @@ export function resetAllData(): Promise<StorageStateV1> {
     const current = await loadOrInitUnlocked();
     const fresh = createDefaultState();
     fresh.theme = current.theme;
+    // Like an import, a reset never clears a latched emergency stop. The user does that in the panel.
+    const latchedReason = current.safety.emergencyStopReason;
+    if (latchedReason) {
+      fresh.safety.emergencyStopReason = latchedReason;
+      fresh.runner = { ...DEFAULT_RUNNER_STATE, state: 'circuit_tripped', statusText: latchedReason };
+    }
     await chrome.storage.local.set({ [STORAGE_KEY]: fresh });
     return fresh;
   });
